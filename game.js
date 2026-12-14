@@ -25,10 +25,12 @@ function draw(s){
  const place=main.querySelector('.ribbon+h2')||main.querySelector('header')||main.querySelector('h2')
  if(place)place.after(buddyEl)
  else main.firstElementChild.prepend(buddyEl)
+ if(!qa&&main.querySelector('#timeLeft'))tick()
 }
-function pop(title,body,fn,label){d.innerHTML='<h2>'+title+'</h2>'+body+btn(label,'d.close();'+fn,'go');d.showModal();if(w?.done||title==='Event complete!')flourish()}
+function pop(title,body,fn,label){if(!qa)haltClock();d.innerHTML='<h2>'+title+'</h2>'+body+btn(label,'d.close();'+fn,'go');d.showModal();if(w?.done||title==='Event complete!')flourish()}
 function head(title,back='home()'){return '<header class=row>'+btn('‹ Back',back)+'<small>'+title+'</small><span>💡 '+save.h+'</span></header>'}
 function home(){
+ if(!qa)haltClock()
  clearTimeout(timer);clock=0;d.close();speech(total()?'You’ve solved '+total()+' puzzles!':'Let’s solve the first puzzle!')
  let n=save.wins[0],next=groups.filter(g=>g.lock>n).sort((a,b)=>a.lock-b.lock)[0]
  const ends=[13,30,49,71,89,113,134,157,183,200,227,258,286,319,350],ch=n===350?14:ends.findIndex(x=>x>n)
@@ -50,24 +52,26 @@ function home(){
  main.insertAdjacentHTML('afterbegin','<img class=brand src="logo.webp" alt="Brainyard">');showSong()
 }
 const badges='🧠 🔍 🧩 🟣 ⚡ 🧪 🔢 🌀 🟩 ♟️ ✏️ 🌈 📦 🖼️ 🧱 🔑 🐾 🏝️ 🤖 🧙 👻 ⏳ 👑 🚀 🧀 🎪 📚 🐧 🚰 📦 🎨 🔄 🔢 🐸 👑 🎈 🐙 🧁 🐉 🏺 🚂'.split(' ')
-function collection(){draw(head('Collection')+'<h2>'+total()+' of 1511</h2>Complete a section to collect its badge.<div class=list>'+groups.map((g,b)=>'<p>'+(save.wins[b]===g.levels.length?badges[b]:'◇')+' '+g.name+' · '+save.wins[b]+'/'+g.levels.length+'</p>').join('')+'</div>')}
+function collection(){draw(head('Collection')+'<h2>'+total()+' of 1511</h2>'+honorList())}
 function list(first){
  draw(head(first===1?'Arcade':'Storybook')+'<h2>'+(first===1?'Puzzle boxes':'Story adventures')+'</h2><div class=list>'+ordered(first).map(b=>{let g=groups[b]
  let open=g.lock<=save.wins[0];return btn((arcade(b)?'<b>'+badges[b]+'</b>':'<i class=portrait style="'+cover(b)+'"></i>')+'<span>'+g.name+'<small>'+(open?save.wins[b]+' / '+g.levels.length:'Finish main level '+g.lock)+'</small></span>'+(open?'›':'🔒'),open?'map('+b+')':'',open?first===1?'mint':'pink':'')}).join('')+'</div>')}
 function map(b){
+ if(!qa){haltClock();persist()}
  clearTimeout(timer);clock=0
  let g=groups[b],n=save.wins[b]
- draw(head('Level map',b?'list('+(section(b))+')':'home()')+'<h2>'+g.name+'</h2><small>'+n+' / '+g.levels.length+'</small><div class=scroller><div class="grid map" style="--n:5">'+g.levels.map((v,i)=>'<button style="--bg:'+(i<n?'#98deb5':i===n?'#ffca44':'#eee0c2')+'" '+(i<=n?'onclick="start('+b+','+i+')"':'disabled')+'>'+(i+1)+'<span class=mapPrice>✦ '+rewardTotal(b,i)+'</span></button>').join('')+'</div></div>')
+ draw(head('Level map',b?'list('+(section(b))+')':'home()')+'<h2>'+g.name+'</h2><small>'+n+' / '+g.levels.length+'</small><div class=scroller><div class="grid map" style="--n:5">'+g.levels.map((v,i)=>'<button style="--bg:'+(i<n?'#98deb5':i===n?'#ffca44':'#eee0c2')+'" '+(i<=n?'onclick="start('+b+','+i+')"':'disabled')+'>'+(i+1)+(save.best?.[b+'-'+i]?'<b class=record>'+'★'.repeat(save.best[b+'-'+i])+'</b>':'')+'<span class=mapPrice>✦ '+rewardTotal(b,i)+'</span></button>').join('')+'</div></div>')
  let el=document.querySelector('.scroller');el.scrollTop=Math.max(0,Math.floor(n/5)-1)*el.firstChild.clientWidth/5
 }
 const level=()=>groups[B].levels[L],key=()=>[B,L,K].join('-')
 function start(b,l){
  if(groups[b].lock>save.wins[0]||l>save.wins[b])throw Error('Locked')
- B=b;L=l;speech((l<save.wins[b]?'Replay':'Level')+' reward · '+rewardTotal(b,l)+' coins!');K=Math.min(level().parts.length-1,save.part[b+'-'+l]||0);reset()
+ B=b;L=l;speech((l<save.wins[b]?'Replay':'Level')+' reward · '+rewardTotal(b,l)+' coins!');K=Math.min(level().parts.length-1,save.part[b+'-'+l]||0);if(!qa)beginRun();reset()
 }
 function reset(relax=!prefs.timed){
+ if(!qa)haltClock()
  guide=false;clearTimeout(timer);clock=0;slow=relax;p=level().parts[K];w=fresh(p);moves=[];phase=p.t==='memory'?'study':'';paint()
- if(p.t==='quick'&&!slow&&!qa)arm(9000)
+ if(!qa)tick()
 }
 function undo(){
  if(!moves.length)return
@@ -110,23 +114,24 @@ function paint(msg=''){
  let v=level(),t=p.t,g=groups[B],text=p.c||'',steps=v.parts.length
  if(t==='ice'||t==='crates')text+='<small>Swipe · Tap · Arrow keys</small>'
  if(phase==='study')text='<h2>'+p.s.map(i=>p.a[i]).join(' ')+'</h2>'+btn('Hide & play','phase=String();paint()','ready mint')
- if(phase==='timeout')text=btn('Play untimed','reset(true)','mint')
+ if(phase==='timeout')text=btn('Retry stage','reset()','mint')+btn('Play untimed','reset(true)','plain')
  let trail=['ink','seq','sum','memory'].includes(t)?w.path.map(i=>p.a[i]).join(' › '):''
- draw(head((B?g.name:'Campaign')+' · '+(L+1),'map('+B+')')+rewardBar()+(v.line?'<div class=art style="'+cover(B)+'"></div><div class=line>'+(B>=36?v.line:scenes[B-16][L])+'</div>':'')+(v.mark?'<div class=line>Picnic basket · '+v.mark+'</div>':'')+(steps>1?'<small>Stage '+(K+1)+' / '+steps+'</small>':'')+'<h2>'+p.q+'</h2>'+text+(['ice','jump','pipes','mini','turn','queens','paint','crates','path','flow','rect','flip','slide','non','water','ring','space'].includes(t)?'<footer>'+p.h+'</footer>':'')+(phase?'':grid())+'<div id=note aria-live=polite>'+(msg||trail|| (t==='quick'&&!slow?'9 seconds · follow the yellow outline':''))+'</div><div class=row>'+btn('↶ Undo',moves.length&&!phase?'undo()':'')+btn('Restart','reset(slow)')+btn(save.tips[key()]>=3||!save.h||p.t==='quick'?'💡 Help':'💡 −1','hint()','mint')+'</div>'+(t==='quick'&&!slow?btn('No timer','reset(true)','plain'):''))
+ draw(head((B?g.name:'Campaign')+' · '+(L+1),'map('+B+')')+rewardBar()+timeBar()+(v.line?'<div class=art style="'+cover(B)+'"></div><div class=line>'+(B>=36?v.line:scenes[B-16][L])+'</div>':'')+(v.mark?'<div class=line>Picnic basket · '+v.mark+'</div>':'')+(steps>1?'<small>Stage '+(K+1)+' / '+steps+'</small>':'')+'<h2>'+p.q+'</h2>'+text+(['ice','jump','pipes','mini','turn','queens','paint','crates','path','flow','rect','flip','slide','non','water','ring','space'].includes(t)?'<footer>'+p.h+'</footer>':'')+(phase?'':grid())+'<div id=note aria-live=polite>'+(msg||trail|| (t==='quick'&&!slow?'Follow the yellow outline':''))+'</div><div class=row>'+btn('↶ Undo',moves.length&&!phase?'undo()':'')+btn('Restart','reset()')+btn(save.tips[key()]>=3||!save.h||p.t==='quick'?'💡 Help':'💡 −1','hint()','mint')+'</div>'+(t==='quick'&&!slow?btn('No timer','reset(true)','plain'):''))
 }
 function tap(i){
+ if(!qa)tick()
  if(phase||w.done)return
- if(guide&&p.s[moves.length]!==i){paint('Tap the highlighted tile.');speech('Try the glowing tile.');petMood('oops');return}
+ if(guide&&p.s[moves.length]!==i){if(!qa)run.errors++;paint('Tap the highlighted tile.');speech('Try the glowing tile.');petMood('oops');return}
  const landed=p.t==='crates'?w.boxes.filter(x=>p.goals.includes(x)).length:0
- if(!play(p,w,i)){tone(190);paint(prefs.coach?encouragement():'Try another tile.');petHelp();petMood('oops');return}
+ if(!play(p,w,i)){if(!qa)run.errors++;tone(190);paint(prefs.coach?encouragement():'Try another tile.');petHelp();petMood('oops');return}
  moves.push(i)
 
  if(!w.done){tone(440);paint();petMove(landed);return}
+ if(!qa)haltClock()
  clearTimeout(timer);clock=0;tone(830)
  const v=level(),g=groups[B],id=B+'-'+L
  const earned=creditBoard(B,L,K),amount=rewardTotal(B,L)
- if(K+1<v.parts.length){K++;speech('Stage '+K+' clear! +'+earned+' coins');persist();reset()
- petMood('dance');if(!qa)document.getElementById('note').textContent='Stage '+K+' complete · +'+earned+' coins'
+ if(K+1<v.parts.length){K++;speech('Stage '+K+' clear! +'+earned+' coins');persist();if(qa)reset();else stageBreak(earned)
  return}
  delete save.part[id]
  let first=save.wins[B]===L,prize=0,copy=v.end||'Nicely solved!'
@@ -141,8 +146,8 @@ function tap(i){
  }
  persist()
  let last=L===g.levels.length-1
- if(!qa){const praise=praised();speech(praise);petMood('dance')
- copy=(prefs.coach?'<div class=salute>'+pet()+'<span>'+buddyName()+' · '+praise+'</span></div>':'')+(copy==='Nicely solved!'?'':copy)+'<div class=bonus>'+coin('+'+earned)+' coins</div><footer>'+(first?'Level':'Replay')+' total · '+amount+' coins &nbsp; • &nbsp; Balance '+balance()+'</footer>'}
+ if(!qa){const result=finishRun(),praise=result.praise;speech(praise);petMood('dance')
+ copy=result.html+(prefs.coach?'<div class=salute>'+pet()+'<span>'+buddyName()+' · '+praise+'</span></div>':'')+(copy==='Nicely solved!'?'':copy)+'<div class=bonus>'+coin('+'+earned)+' coins</div><footer>'+(first?'Level':'Replay')+' total · '+amount+' coins &nbsp; • &nbsp; Balance '+balance()+'</footer>'+btn('Replay level','d.close();start(B,L)','plain')}
  pop(total()===1511?'All 1511 solved!':last?badges[B]+' '+g.name+' complete':'Puzzle solved!',copy+(prize?'<p>+'+prize+' hints</p>':''),last?'home()':'start(B,L+1)',last?'Home':'Continue →')
 }
 function hint(){
@@ -157,7 +162,7 @@ function hint(){
 }
 let guide=false
 function guided(){reset(true);guide=true;phase='';paint()}
-d.oncancel=()=>{if(w?.done)home()}
+d.oncancel=e=>{if(!qa&&intermission!==null){e.preventDefault();moveOn()}else if(w?.done)home()}
 function auditMenu(){draw(head('Game checks')+'<h2>Full playthrough</h2><p>Run the built-in test player across all 1511 levels. It follows known solutions with a temporary save. Your progress stays untouched.</p><p>Keep this tab open until the report appears.</p>'+btn('Start test run','audit()','go'))}
 async function audit(){
  const original=save;qa=true;audioLevel();save=blank();initShop();document.body.classList.add('qa')
@@ -200,6 +205,10 @@ document.addEventListener('keydown',e=>{
  if(delta){e.preventDefault();audioStart();tap(w.pos+delta)}
 })
 initShop();setup();wardrobe();animateGarden();home()
+if(typeof awardTitles==="function"&&!qa){
+ const gifts=awardTitles()
+ if(gifts)pop('Milestones earned','<div class=list>'+gifts+'</div>','','Lovely!')
+}
 let drag=null
 function boardIndex(x,y){
  const tile=document.elementFromPoint(x,y)?.closest('.cell')

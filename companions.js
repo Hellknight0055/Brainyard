@@ -40,8 +40,9 @@ function perform(pic,i,scenic=false){
  if(!prefs.motion)return
  const poses=scenic?[[0,lift,tilt],[0,lift/2,-tilt]]:steps
  const last=poses.at(-1)[2]
- const frames=[[0,0,0],...poses,[0,0,Math.abs(last)===360?last:0]].map(([x,y,r,h=1,f=1])=>({transform:'translate('+x+'px,'+(-y)+'px) rotate('+r+'deg) scale('+f/Math.sqrt(h)+','+h+')'}))
- pic.animate(frames,{duration:scenic?1100:980,iterations:scenic?1:2,easing:'ease-in-out'})
+ const spin=Math.abs(last)===360?last:0
+ const frames=[[0,0,0],[0,0,-4,.9],...poses,[0,0,spin,.87],[0,3,spin,1.04],[0,0,spin]].map(([x,y,r,h=1,f=1])=>({easing:'cubic-bezier(.28,.08,.46,.98)',filter:'drop-shadow(0 '+(3+y*.55)+'px '+(3+y*.17)+'px #32143840)',transform:'translate('+x+'px,'+(-y)+'px) rotate('+r+'deg) scale('+f/Math.sqrt(h)+','+h+')'}))
+ pic.animate(frames,{duration:scenic?1100:1000,iterations:scenic?1:2,easing:'ease-in-out'})
 }
 const loose=document.createElement('button')
 loose.id='wanderer'
@@ -135,3 +136,31 @@ setInterval(()=>{
  perform(loose.firstElementChild,save.shop.wear[0],true)
 },11500)
 Object.assign(window,{perform,danceButton,welcomeScene})})();
+;(()=>{
+ const sky=document.getElementById('sky')
+ const readSky=()=>{
+ const css=getComputedStyle(sky)
+ return [css.backgroundImage,css.backgroundPosition,css.backgroundSize].join('|')
+ }
+ let last=readSky(),serial=0
+ new MutationObserver(()=>{
+ const now=readSky()
+ if(now===last)return
+ const [image,pos,size]=last.split('|')
+ last=now
+ const seq=++serial
+ document.getElementById('sunset')?.remove()
+ if(!prefs.motion||qa)return
+ const veil=document.createElement('div')
+ veil.id='sunset'
+ Object.assign(veil.style,{backgroundImage:image,backgroundPosition:pos,backgroundSize:size})
+ sky.after(veil)
+ const fade=()=>{
+ if(seq!==serial)return
+ veil.animate([{opacity:1},{opacity:.85,filter:'sepia(.3) brightness(1.04)',offset:.3},{opacity:0}],{duration:1350,easing:'ease-in-out'}).onfinish=()=>veil.remove()
+ }
+ const preload=new Image()
+ preload.src=now.split('|')[0].slice(5,-2)
+ preload.decode().then(fade,fade)
+ }).observe(document.body,{attributes:true,attributeFilter:['class','data-scene']})
+})()
