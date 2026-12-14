@@ -1,0 +1,1 @@
+Extract the entire ZIP, then open index.html in Chrome or Edge. Keep all files together. Sound may start after your first click. Progress is local to the browser and separate from the hosted game.
